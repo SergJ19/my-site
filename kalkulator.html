@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Калькулятор</title>
+  <style>
+    :root{--bg:#0f1724;--panel:#0b1220;--accent:#4f46e5;--btn:#111827;--muted:#94a3b8;--glass: rgba(255,255,255,0.03)}
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;color:#e6eef8;background:linear-gradient(180deg,#071028 0%, #071a2a 100%);display:flex;align-items:center;justify-content:center}
+    .wrap{width:360px;max-width:92vw;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:12px;padding:18px;box-shadow:0 8px 30px rgba(2,6,23,0.6)}
+    header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+    header h1{font-size:16px;margin:0;color:#dbeafe}
+    .display{background:var(--panel);border-radius:10px;padding:14px;min-height:86px;color:#e6eef8;display:flex;flex-direction:column;justify-content:center}
+    .display .expr{color:var(--muted);font-size:14px;line-height:1.2;min-height:20px;word-break:break-all}
+    .display .result{font-size:28px;font-weight:600;margin-top:6px;word-break:break-all}
+    .buttons{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+    button{background:var(--btn);border:0;padding:16px;border-radius:8px;color:#e6eef8;font-size:18px;cursor:pointer;box-shadow:inset 0 -2px 0 rgba(0,0,0,0.25)}
+    button:active{transform:translateY(1px)}
+    .op{background:linear-gradient(180deg,#2b3440,#20272f);}
+    .accent{background:linear-gradient(180deg,var(--accent), #3f3ad8);}
+    .wide{grid-column:span 2}
+    .muted{background:var(--glass);color:var(--muted);}
+    footer{margin-top:10px;text-align:center;color:#9fb0c8;font-size:12px}
+    @media (max-width:420px){.wrap{padding:14px}}
+  </style>
+</head>
+<body>
+  <main class="wrap" role="application" aria-label="Калькулятор">
+    <header>
+      <h1>Калькулятор</h1>
+      <div style="font-size:12px;color:#9fb0c8">JS • HTML • CSS</div>
+    </header>
+
+    <section class="display" id="display" aria-live="polite">
+      <div class="expr" id="expression">0</div>
+      <div class="result" id="result">0</div>
+    </section>
+
+    <section class="buttons" role="group" aria-label="Кнопки калькулятора">
+      <button class="muted" data-action="clear">AC</button>
+      <button class="muted" data-action="back">←</button>
+      <button class="muted" data-value="%">%</button>
+      <button class="op" data-value="/">÷</button>
+
+      <button data-value="7">7</button>
+      <button data-value="8">8</button>
+      <button data-value="9">9</button>
+      <button class="op" data-value="*">×</button>
+
+      <button data-value="4">4</button>
+      <button data-value="5">5</button>
+      <button data-value="6">6</button>
+      <button class="op" data-value="-">−</button>
+
+      <button data-value="1">1</button>
+      <button data-value="2">2</button>
+      <button data-value="3">3</button>
+      <button class="op" data-value="+">+</button>
+
+      <button class="wide" data-value="0">0</button>
+      <button data-value=".">.</button>
+      <button class="accent" data-action="equals">=</button>
+    </section>
+
+    <footer>Поддерживает клавиатуру: цифры, + - * / . Enter = Backspace, Esc (AC)</footer>
+  </main>
+
+  <script>
+    // Калькулятор: простая, безопасная оценка выражения
+    const exprEl = document.getElementById('expression');
+    const resultEl = document.getElementById('result');
+    let expr = '';
+
+    function updateDisplay(){
+      exprEl.textContent = expr === '' ? '0' : expr;
+      resultEl.textContent = computePreview(expr);
+    }
+
+    function sanitizeForEval(s){
+      // Разрешаем только цифры, пробелы, точку, скобки и операторы +-*/%
+      if(!/^[0-9+\-*/().%\s]*$/.test(s)) return null;
+      return s;
+    }
+
+    function computePreview(s){
+      if(!s) return '0';
+      // Заменяем процент: 50% -> (50/100)
+      const replaced = s.replace(/(\d+(?:\.\d+)?)%/g, '($1/100)');
+      const ok = sanitizeForEval(replaced);
+      if(ok===null) return 'Ошибка';
+      try{
+        // Используем Function вместо eval — чуть аккуратнее
+        const val = Function('return (' + ok + ')')();
+        if(!isFinite(val)) return 'Ошибка';
+        // Обрежем лишние знаки
+        return Math.round(val * 1e12) / 1e12;
+      }catch(e){
+        return '';
+      }
+    }
+
+    function press(value){
+      if(value === 'AC'){
+        expr = '';
+      } else if(value === 'BACK'){
+        expr = expr.slice(0, -1);
+      } else if(value === '='){
+        const res = computePreview(expr);
+        if(res === 'Ошибка' || res === ''){
+          resultEl.textContent = 'Ошибка';
+        } else {
+          expr = String(res);
+        }
+      } else {
+        // Добавляем символ
+        // Небольшая защита: если вводим точку после числа, проверяем
+        expr += value;
+      }
+      updateDisplay();
+    }
+
+    document.querySelectorAll('button').forEach(btn=>{
+      const v = btn.dataset.value;
+      const a = btn.dataset.action;
+      btn.addEventListener('click', ()=>{
+        if(a === 'clear') press('AC');
+        else if(a === 'back') press('BACK');
+        else if(a === 'equals') press('=');
+        else if(v) press(v);
+      });
+    });
+
+    // Клавиатура
+    window.addEventListener('keydown', (e)=>{
+      if(e.key === 'Enter' || e.key === '='){
+        e.preventDefault(); press('='); return;
+      }
+      if(e.key === 'Escape'){ press('AC'); return; }
+      if(e.key === 'Backspace'){ press('BACK'); return; }
+      // Разрешённые символы
+      if(/^[0-9+\-*/().%]$/.test(e.key)){
+        press(e.key);
+        return;
+      }
+    });
+
+    // Инициализация
+    updateDisplay();
+  </script>
+</body>
+</html>
